@@ -1,0 +1,530 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+<title>AbibKah — Tampilan Partikel Luar Angkasa</title>
+<style>
+  :root{
+    --bg-black:#000;
+    --bg-deep:#030309;
+    --white:#ffffff;
+    --blue:#1ea7ff; /* abib biru */
+    --glass: rgba(255,255,255,0.06);
+    --glass-2: rgba(255,255,255,0.04);
+    --accent-shadow: 0 6px 20px rgba(30,167,255,0.08);
+    --ui-radius:14px;
+    --ui-gap:12px;
+    --max-width:1400px;
+  }
+
+  /* reset */
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body,#app{height:100%}
+  body{
+    font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+    background: linear-gradient(180deg,var(--bg-black) 0%, #050510 30%, #07102a 100%);
+    color:var(--white);
+    -webkit-font-smoothing:antialiased;
+    -moz-osx-font-smoothing:grayscale;
+    overflow:hidden;
+    touch-action:none;
+  }
+
+  /* container */
+  #app{
+    position:relative;
+    width:100%;
+    height:100vh;
+    max-width:var(--max-width);
+    margin:0 auto;
+    display:block;
+  }
+
+  /* canvas full bleed for particles */
+  canvas#space{
+    position:fixed;
+    inset:0;
+    width:100%;
+    height:100%;
+    display:block;
+    z-index:1;
+    image-rendering:optimizeQuality;
+    filter: contrast(110%) saturate(120%);
+  }
+
+  /* nebula overlay for depth */
+  .nebula{
+    position:fixed;
+    inset:0;
+    z-index:2;
+    pointer-events:none;
+    background:
+      radial-gradient(40% 30% at 10% 20%, rgba(30,90,160,0.12), transparent 15%),
+      radial-gradient(50% 40% at 85% 70%, rgba(5,20,60,0.2), transparent 15%),
+      linear-gradient(180deg, rgba(10,10,25,0.6) 0%, transparent 40%);
+    mix-blend-mode:screen;
+    backdrop-filter: blur(0.4px);
+  }
+
+  /* UI overlay */
+  .ui{
+    position:fixed;
+    inset:0;
+    z-index:5;
+    pointer-events:none;
+    display:flex;
+    justify-content:space-between;
+    align-items:flex-start;
+    padding:18px;
+    gap:10px;
+  }
+
+  /* left top watermark */
+  .watermark{
+    pointer-events:auto;
+    display:flex;
+    align-items:center;
+    gap:6px;
+    padding:8px 12px;
+    border-radius:10px;
+    background:linear-gradient(90deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));
+    box-shadow:var(--accent-shadow);
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+    transform-origin:left top;
+  }
+  .watermark .brand{
+    font-weight:700;
+    letter-spacing:0.2px;
+    font-size:15px;
+    line-height:1;
+    display:flex;
+    align-items:center;
+    gap:0;
+  }
+  .brand .abib{ color:var(--blue); }
+  .brand .kah{ color:var(--white); margin-left:0; }
+
+  /* right top menu (three dots) */
+  .top-right{
+    pointer-events:auto;
+    display:flex;
+    align-items:center;
+    gap:8px;
+    margin-left:auto;
+  }
+  .dots-btn{
+    width:44px;height:44px;border-radius:12px;
+    display:grid;place-items:center;
+    background:var(--glass);
+    border:1px solid rgba(255,255,255,0.03);
+    cursor:pointer;
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+  }
+  .dots{
+    width:6px;height:6px;background:var(--white);
+    border-radius:50%;
+    box-shadow: 0 -10px 0 var(--white), 0 10px 0 var(--white);
+    transform:translateY(0);
+  }
+  .menu-panel{
+    pointer-events:auto;
+    margin-top:8px;
+    width:min(360px,calc(100vw - 48px));
+    max-width:360px;
+    background:linear-gradient(180deg, rgba(255,255,255,0.03), rgba(255,255,255,0.02));
+    border-radius:12px;
+    padding:12px;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.6);
+    border:1px solid rgba(255,255,255,0.04);
+    display:none;
+    position:absolute;
+    right:18px;
+    top:66px;
+    z-index:10;
+    color:rgba(255,255,255,0.95);
+    backdrop-filter: blur(8px);
+  }
+  .menu-panel h4{font-size:13px;margin-bottom:8px}
+  .menu-panel p{font-size:13px;opacity:0.9;line-height:1.4}
+  .menu-panel label{display:block;margin-top:12px;font-size:12px;opacity:0.85}
+  .menu-panel input[type="text"]{
+    width:100%;
+    margin-top:6px;
+    padding:10px 12px;border-radius:10px;border:1px solid rgba(255,255,255,0.04);
+    background:rgba(255,255,255,0.02);color:var(--white);font-size:14px;
+  }
+
+  /* right bottom camera */
+  .corner-controls{
+    position:fixed;
+    right:18px;
+    bottom:18px;
+    z-index:6;
+    display:flex;
+    gap:12px;
+    align-items:flex-end;
+    pointer-events:auto;
+  }
+  .camera-wrap{
+    width:120px;height:84px;border-radius:12px;overflow:hidden;
+    background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));
+    border:1px solid rgba(255,255,255,0.04);backdrop-filter: blur(6px);display:flex;
+    align-items:center;justify-content:center;box-shadow:var(--accent-shadow);
+    position:relative;
+  }
+  .camera-wrap video{
+    width:100%;height:100%;object-fit:cover;display:block;
+  }
+  .camera-wrap .camera-label{
+    position:absolute;left:8px;bottom:8px;font-size:11px;padding:4px 8px;border-radius:8px;background:rgba(0,0,0,0.4);
+    color:var(--white);
+  }
+
+  /* left bottom hand detection */
+  .hand-detect{
+    position:fixed;
+    left:18px;
+    bottom:18px;
+    z-index:6;
+    pointer-events:auto;
+    background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));
+    padding:10px 14px;border-radius:12px;border:1px solid rgba(255,255,255,0.04);
+    backdrop-filter: blur(6px);
+    box-shadow:var(--accent-shadow);
+    display:flex;gap:10px;align-items:center;
+    min-width:160px;
+  }
+  .hand-detect .dot{
+    width:10px;height:10px;border-radius:999px;background:#ff3b30;box-shadow:0 6px 18px rgba(255,59,48,0.14);
+  }
+  .hand-detect .txt{font-size:13px}
+  .small-muted{font-size:11px;opacity:0.8;margin-top:6px;color:rgba(255,255,255,0.8)}
+  .hint{font-size:11px;color:rgba(255,255,255,0.75);opacity:0.9}
+
+  /* center branding (optional) */
+  .center-hint{
+    position:fixed;
+    left:50%;top:50%;transform:translate(-50%,-50%);
+    z-index:4;text-align:center;pointer-events:none;
+    font-size:13px;color:rgba(255,255,255,0.06);
+    user-select:none;
+  }
+
+  /* responsiveness */
+  @media (max-width:700px){
+    .camera-wrap{width:96px;height:72px}
+    .menu-panel{right:10px;left:10px;top:64px}
+    .watermark{padding:6px 10px}
+    .brand{font-size:14px}
+    .hand-detect{min-width:140px;padding:8px 10px}
+  }
+
+  /* accessibility focus */
+  .dots-btn:focus{outline:2px solid rgba(30,167,255,0.18);outline-offset:3px}
+
+</style>
+</head>
+<body>
+<div id="app" role="application" aria-label="Tampilan partikel luar angkasa AbibKah">
+  <canvas id="space"></canvas>
+  <div class="nebula" aria-hidden="true"></div>
+
+  <div class="ui" aria-hidden="false">
+    <!-- left top watermark -->
+    <div style="display:flex;align-items:flex-start;gap:12px">
+      <div class="watermark" id="wm">
+        <div class="brand" aria-hidden="true">
+          <span class="abib">Abib</span><span class="kah">Kah</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- right top: three dots menu -->
+    <div style="position:relative;display:flex;align-items:flex-start;">
+      <div class="top-right">
+        <button class="dots-btn" id="dotsBtn" aria-expanded="false" aria-controls="menuPanel" title="Menu">
+          <div class="dots" aria-hidden="true"></div>
+        </button>
+      </div>
+
+      <div class="menu-panel" id="menuPanel" role="dialog" aria-label="Panel menu">
+        <h4>Penjelasan & pengaturan</h4>
+        <p>Area partikel: tampilan dekoratif luar angkasa. Ubah teks partikel untuk efek overlay saat integrasi dengan skrip pendeteksi gerakan tangan.</p>
+        <label for="particleText">Teks partikel (untuk gerakan tangan khusus)</label>
+        <input id="particleText" type="text" value="Teks: Gerakan Tangan" maxlength="48" />
+        <p class="small-muted">Perubahan di atas hanya mengubah overlay teks. Skrip 3D hand/particle harus dihubungkan terpisah.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- right bottom camera -->
+  <div class="corner-controls">
+    <div class="camera-wrap" id="camWrap" title="Tampilan kamera">
+      <video id="cam" autoplay muted playsinline></video>
+      <div class="camera-label">kamera</div>
+    </div>
+  </div>
+
+  <!-- left bottom hand detection -->
+  <div class="hand-detect" id="handDetect" aria-live="polite">
+    <div class="dot" id="statusDot" style="background:#ff3b30"></div>
+    <div>
+      <div class="txt" id="handTxt">Mendeteksi gerakan: Tidak ada</div>
+      <div class="hint">mode: visual hanya</div>
+    </div>
+  </div>
+
+  <div class="center-hint" aria-hidden="true">SPACE · AbibKah</div>
+</div>
+
+<script>
+/* ---------- Utilities ---------- */
+const dpr = Math.max(1, window.devicePixelRatio || 1);
+
+/* ---------- Canvas particle system ---------- */
+class Particle {
+  constructor(w,h,opts){
+    this.reset(w,h,opts);
+  }
+  reset(w,h,opts){
+    const cx = w/2, cy = h/2;
+    // spawn from random within central ellipse, but velocity random all directions
+    const ang = Math.random() * Math.PI * 2;
+    const r = (Math.random()**0.8) * Math.min(w,h) * (0.02 + Math.random()*0.08);
+    this.x = cx + Math.cos(ang)*r;
+    this.y = cy + Math.sin(ang)*r;
+    // depth for pseudo 3D
+    this.z = 0.2 + Math.random() * 1.0;
+    const speed = (0.25 + Math.random()*1.5) * (0.5 + this.z);
+    this.vx = Math.cos(ang) * speed;
+    this.vy = Math.sin(ang) * speed;
+    this.size = (1 + Math.random()*4) * (0.8 + this.z*1.4);
+    this.life = 80 + Math.random()*220;
+    this.age = 0;
+    this.hue = 200 + Math.random()*60; // blueish to cyan
+    this.alpha = 0.08 + Math.random()*0.9 * (0.6 + this.z*0.4);
+    this.glow = 10 + Math.random()*24;
+  }
+  step(w,h,mouse){
+    // basic movement + slight noise + react to mouse/touch
+    this.x += this.vx * (0.6 + this.z*0.8);
+    this.y += this.vy * (0.6 + this.z*0.8);
+    // slight wander
+    this.vx += (Math.random()-0.5) * 0.06 * (0.5+this.z);
+    this.vy += (Math.random()-0.5) * 0.06 * (0.5+this.z);
+    // repel from cursor / touch
+    if(mouse.active){
+      const dx = this.x - mouse.x;
+      const dy = this.y - mouse.y;
+      const dist2 = dx*dx + dy*dy;
+      const min = 9000 * (1.0 - this.z*0.6);
+      if(dist2 < min){
+        const f = (1 - dist2/min) * 4.4;
+        this.vx += (dx/dist2||0) * f;
+        this.vy += (dy/dist2||0) * f;
+      }
+    }
+    // age & reset when out of bounds or old
+    this.age++;
+    const pad = Math.max(w,h) * 0.12;
+    if(this.x < -pad || this.x > w+pad || this.y < -pad || this.y > h+pad || this.age > this.life){
+      this.reset(w,h,{});
+      // push a bit outward
+      const ang = Math.random()*Math.PI*2;
+      this.vx = Math.cos(ang)*(0.4+Math.random()*1.6);
+      this.vy = Math.sin(ang)*(0.4+Math.random()*1.6);
+    }
+  }
+}
+
+/* ---------- main ---------- */
+(function(){
+  const canvas = document.getElementById('space');
+  const ctx = canvas.getContext('2d', { alpha:true });
+
+  let W = 0, H = 0;
+  const particles = [];
+  let count = 240; // base particle count (scales with area)
+  const mouse = { active:false, x:0, y:0 };
+
+  function resize(){
+    W = Math.max(document.documentElement.clientWidth, window.innerWidth || 0);
+    H = Math.max(document.documentElement.clientHeight, window.innerHeight || 0);
+    canvas.width = Math.round(W * dpr);
+    canvas.height = Math.round(H * dpr);
+    canvas.style.width = W + 'px';
+    canvas.style.height = H + 'px';
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+    // adjust particle count by screen area
+    const areaScale = Math.min(1.7, Math.max(0.6, (W*H) / (1366*768)));
+    const target = Math.round(count * areaScale);
+    while(particles.length < target) particles.push(new Particle(W,H,{}));
+    while(particles.length > target) particles.pop();
+  }
+
+  window.addEventListener('resize', resize);
+  resize();
+
+  // pointer interactions
+  window.addEventListener('pointerdown', e=>{
+    mouse.active = true;
+    mouse.x = e.clientX;
+    mouse.y = e.clientY;
+  });
+  window.addEventListener('pointermove', e=>{
+    mouse.x = e.clientX;
+    mouse.y = e.clientY;
+  });
+  window.addEventListener('pointerup', ()=>{ mouse.active = false; });
+
+  // touch: make pointer active when touching
+  window.addEventListener('touchstart', (e)=>{
+    mouse.active = true;
+    const t = e.touches[0];
+    if(t){ mouse.x = t.clientX; mouse.y = t.clientY; }
+  }, {passive:true});
+  window.addEventListener('touchmove', (e)=>{
+    const t = e.touches[0];
+    if(t){ mouse.x = t.clientX; mouse.y = t.clientY; }
+  }, {passive:true});
+  window.addEventListener('touchend', ()=>{ mouse.active = false; });
+
+  // optional overlay text controlled by panel
+  const overlayTextInput = document.getElementById('particleText');
+  let overlayText = overlayTextInput.value || '';
+  overlayTextInput.addEventListener('input', ()=>{ overlayText = overlayTextInput.value; });
+
+  // draw loop
+  function draw(){
+    ctx.clearRect(0,0,W,H);
+
+    // subtle background starfield (small random dots drawn each frame for shimmer)
+    for(let i=0;i<6;i++){
+      const x = Math.random()*W;
+      const y = Math.random()*H;
+      const s = Math.random()*1.2;
+      const a = 0.02 + Math.random()*0.06;
+      ctx.fillStyle = `rgba(255,255,255,${a})`;
+      ctx.fillRect(x,y,s,s);
+    }
+
+    // composite for glow
+    ctx.globalCompositeOperation = 'lighter';
+
+    for(let p of particles){
+      p.step(W,H,mouse);
+
+      // radial gradient for each particle (glow)
+      const grad = ctx.createRadialGradient(p.x,p.y,0,p.x,p.y, p.size*6);
+      grad.addColorStop(0, `hsla(${p.hue}, 95%, 65%, ${p.alpha})`);
+      grad.addColorStop(0.35, `hsla(${p.hue}, 85%, 55%, ${Math.min(0.25,p.alpha*0.6)})`);
+      grad.addColorStop(1, `rgba(2,6,20,0)`);
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(p.x,p.y, p.size*3, 0, Math.PI*2);
+      ctx.fill();
+
+      // core dot
+      ctx.fillStyle = `hsla(${p.hue}, 95%, 85%, ${Math.min(1,p.alpha*1.5)})`;
+      ctx.beginPath();
+      ctx.arc(p.x,p.y,p.size*0.8,0,Math.PI*2);
+      ctx.fill();
+
+      // faint trail (line based on velocity)
+      ctx.strokeStyle = `rgba(30,167,255,${0.02 + Math.min(0.12, p.alpha*0.06)})`;
+      ctx.lineWidth = Math.max(0.4, p.size*0.07);
+      ctx.beginPath();
+      ctx.moveTo(p.x - p.vx*2.8, p.y - p.vy*2.8);
+      ctx.lineTo(p.x, p.y);
+      ctx.stroke();
+    }
+
+    // overlay faint grid / lens flare for HD feel
+    ctx.globalCompositeOperation = 'overlay';
+    const centerX = W/2, centerY = H/2;
+    const ring = Math.min(W,H) * 0.42;
+    const g = ctx.createRadialGradient(centerX,centerY, ring*0.45, centerX,centerY, ring);
+    g.addColorStop(0, 'rgba(255,255,255,0.01)');
+    g.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0,0,W,H);
+
+    // overlay text (center-right small) for particle label
+    if(overlayText && overlayText.trim().length){
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.font = `${Math.max(12, Math.round(Math.min(22, W*0.012)))}px Inter, sans-serif`;
+      ctx.fillStyle = 'rgba(255,255,255,0.06)';
+      ctx.textAlign = 'right';
+      ctx.fillText(overlayText, W - 28, H - 32);
+    }
+
+    // restore
+    ctx.globalCompositeOperation = 'source-over';
+    requestAnimationFrame(draw);
+  }
+
+  requestAnimationFrame(draw);
+})();
+
+/* ---------- Menu toggle ---------- */
+(function(){
+  const btn = document.getElementById('dotsBtn');
+  const panel = document.getElementById('menuPanel');
+  btn.addEventListener('click', ()=>{
+    const open = panel.style.display === 'block';
+    panel.style.display = open ? 'none' : 'block';
+    btn.setAttribute('aria-expanded', String(!open));
+  });
+  // close on outside click
+  window.addEventListener('pointerdown', (e)=>{
+    const panelBounds = panel.getBoundingClientRect();
+    if(panel.style.display === 'block' && !(e.clientX >= panelBounds.left && e.clientX <= panelBounds.right && e.clientY >= panelBounds.top && e.clientY <= panelBounds.bottom)){
+      // if click is not inside panel and not the button
+      if(!btn.contains(e.target)) panel.style.display = 'none';
+    }
+  });
+})();
+
+/* ---------- Camera setup (right bottom) ---------- */
+(async function(){
+  const video = document.getElementById('cam');
+  const camWrap = document.getElementById('camWrap');
+  try{
+    const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user", width:{ideal:640}, height:{ideal:480} }, audio:false });
+    video.srcObject = stream;
+    video.play().catch(()=>{});
+    camWrap.title = "kamera aktif";
+  }catch(err){
+    camWrap.innerHTML = '<div style="padding:12px;text-align:center;font-size:12px;color:rgba(255,255,255,0.7)">kamera tidak tersedia</div>';
+    console.warn('camera error',err);
+  }
+})();
+
+/* ---------- Hand detection UI placeholder ---------- */
+/* Note: Integrasi actual hand detection (MediaPipe, Tensorflow, dll) handled separately.
+   This placeholder exposes a simple API to update the status text/dot from external script.
+*/
+window.HandUI = {
+  update(statusText, confidence){
+    const txt = document.getElementById('handTxt');
+    const dot = document.getElementById('statusDot');
+    txt.textContent = 'Mendeteksi gerakan: ' + (statusText || 'Tidak ada');
+    if(typeof confidence === 'number'){
+      const c = Math.min(1, Math.max(0, confidence));
+      dot.style.background = c > 0.5 ? '#0be881' : '#ff3b30';
+      dot.style.boxShadow = `0 6px 18px rgba(11,232,129,${c*0.22})`;
+    }
+  }
+};
+
+/* Example simulated update so UI isn't static — remove when hooking real detector */
+setTimeout(()=>{ window.HandUI.update('Tangan terdeteksi', 0.82); }, 2000);
+setTimeout(()=>{ window.HandUI.update('Gerakan: wave', 0.9); }, 4500);
+setTimeout(()=>{ window.HandUI.update('Tidak ada', 0.0); }, 9000);
+
+</script>
+</body>
+</html>
